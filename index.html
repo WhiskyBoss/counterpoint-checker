@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>嚴格對位檢查器 Counterpoint Checker｜一類・二類對位法</title>
+<style>
+:root{--bg:#171310;--panel:#241d17;--panel2:#2e251c;--ink:#f0e6d6;--muted:#b8a88f;--accent:#d9a441;--cf:#e07b39;--cp:#4fa3d9;--bad:#e5484d;--warn:#e8b93e;--good:#57b96a;--line:#463829}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.55}
+header{padding:20px 16px 8px;text-align:center}
+h1{margin:0;font-size:1.55rem;letter-spacing:.04em}
+h1 .en{display:block;font-size:.8rem;color:var(--accent);letter-spacing:.28em;text-transform:uppercase;margin-top:4px}
+.sub{color:var(--muted);font-size:.9rem;max-width:720px;margin:8px auto 0}
+main{max-width:920px;margin:0 auto;padding:12px 12px 28px;display:grid;gap:14px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{margin:0 0 10px;font-size:1.05rem;color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 13px;font-size:.92rem;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#1d1503;font-weight:700;border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+label{font-size:.9rem;color:var(--muted)}
+input[type=range]{accent-color:var(--accent)}
+.legend{font-size:.85rem;color:var(--muted)}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin:0 3px 0 10px}
+.gridwrap{overflow-x:auto;padding-bottom:4px}
+table.grid{border-collapse:separate;border-spacing:0;min-width:560px;width:100%}
+table.grid th,table.grid td{border-right:1px solid #372b1e;border-bottom:1px solid #33281b;padding:0;text-align:center}
+table.grid th{font-size:.72rem;color:var(--muted);font-weight:600;padding:3px 0;background:#1e1812}
+table.grid th.barstart,table.grid td.barstart{border-left:2px solid var(--line)}
+td.cell{height:26px;min-width:34px;cursor:pointer;position:relative;background:#201913}
+td.cell:hover{background:#2c2318}
+td.cell.blackrow{background:#1a1510}
+td.cell.playing{background:#3a2f1a}
+td.rowlab{font-size:.68rem;color:var(--muted);padding:0 5px;text-align:right;background:#1e1812;white-space:nowrap}
+.note{position:absolute;inset:2px 3px;border-radius:13px;font-size:.66rem;font-weight:700;display:flex;align-items:center;justify-content:center;color:#14100a;pointer-events:none}
+.note.cf{background:var(--cf)}
+.note.cp{background:var(--cp)}
+.note.both{background:linear-gradient(90deg,var(--cf) 50%,var(--cp) 50%)}
+.note.bad{box-shadow:0 0 0 2px var(--bad)}
+.note.warn{box-shadow:0 0 0 2px var(--warn)}
+.verdict{font-size:1.02rem;font-weight:700}
+.verdict.ok{color:var(--good)} .verdict.no{color:var(--bad)}
+ul.viol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+ul.viol li{background:var(--panel2);border-left:4px solid var(--bad);border-radius:8px;padding:8px 11px;font-size:.92rem}
+ul.viol li.warning{border-left-color:var(--warn)}
+ul.viol .tag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--bad);color:#fff;margin-right:7px}
+ul.viol li.warning .tag{background:var(--warn);color:#241a02}
+.fixbtns{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+.fixbtns button{font-size:.82rem;padding:4px 10px}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-size:.88rem}
+.stat b{color:var(--accent)}
+.ivstrip{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.iv{font-size:.78rem;background:#1e1812;border:1px solid var(--line);border-radius:7px;padding:3px 8px}
+.iv.diss{border-color:var(--bad);color:#ff9d9f}
+.note-txt{font-size:.86rem;color:var(--muted)}
+footer{max-width:920px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font-size:.82rem}
+.msg{color:var(--warn);font-size:.88rem;min-height:1.2em}
+@media(max-width:560px){h1{font-size:1.3rem}td.cell{min-width:30px;height:24px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>嚴格對位檢查器<span class="en">Species Counterpoint Checker</span></h1>
+  <p class="sub">依福克斯（Fux）《Gradus ad Parnassum》的嚴格對位傳統，檢查<strong>一類對位</strong>（音對音）與<strong>二類對位</strong>（二音對一音）：強拍協和、平行／直接完全音程、旋律規則與終止式，並指出每一處違規與修正建議。</p>
+</header>
+<main>
+  <section>
+    <h2>範例與設定</h2>
+    <div class="row" id="presets"></div>
+    <div class="row" style="margin-top:10px">
+      <span class="legend">對位種類：</span>
+      <button id="sp1">一類（1 對 1）</button>
+      <button id="sp2">二類（2 對 1）</button>
+      <span class="legend">小節數：</span>
+      <button id="barMinus">−</button><span id="barCount"></span><button id="barPlus">＋</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="legend">編輯聲部：</span>
+      <button id="editCp">對位聲部</button>
+      <button id="editCf">定旋律</button>
+      <label><input type="checkbox" id="sharp"> 升半音 ♯（點格時生效）</label>
+    </div>
+    <p class="legend"><span class="dot" style="background:var(--cf)"></span>定旋律 Cantus Firmus<span class="dot" style="background:var(--cp)"></span>對位聲部 Counterpoint　— 點選格子即可把目前編輯聲部的音符移到該音高；紅圈＝錯誤、黃圈＝警告。</p>
+    <div class="gridwrap"><table class="grid" id="grid"></table></div>
+    <div class="row" style="margin-top:10px">
+      <button id="play">▶ 播放</button>
+      <label>速度 <input type="range" id="tempo" min="40" max="120" value="72"> <span id="tempoVal">72</span> BPM（全音符）</label>
+    </div>
+    <p class="msg" id="audioMsg"></p>
+  </section>
+
+  <section>
+    <h2>檢查結果</h2>
+    <div class="verdict" id="verdict"></div>
+    <div class="stats" id="stats"></div>
+    <div class="ivstrip" id="ivstrip"></div>
+    <ul class="viol" id="viol"></ul>
+  </section>
+
+  <section>
+    <h2>規則說明（本檢查器實作的規則）</h2>
+    <p class="note-txt">
+      <strong>強拍協和：</strong>強拍上的縱向音程必須是協和音程（完全一度／八度、大小三度、完全五度、大小六度）；完全四度在二聲部對位中視為不協和。二類對位的弱拍可使用不協和音，但必須是<strong>經過音</strong>（同方向級進進出）或<strong>鄰音</strong>（級進離開再返回）。<br>
+      <strong>平行完全音程：</strong>連續兩個完全五度或完全八度（包括強拍對強拍、以及跨小節的相鄰音）一律禁止，反向進行亦然。<br>
+      <strong>直接（隱伏）完全音程：</strong>同向進行到完全五度／八度，若上方聲部跳進為錯誤；上方聲部級進則列為警告（部分教科書容許）。<br>
+      <strong>旋律規則：</strong>禁止增音程、減音程與七度跳進、超過八度的跳進；六度以上的大跳之後應反向級進解決；同音重複列為警告。<br>
+      <strong>開頭與終止：</strong>須以完全協和音程開始；最後須落在完全八度（或同度），倒數第二小節強拍應為大六度（對位在上方時）並以反向級進擴張到八度。<br>
+      <strong>其他：</strong>聲部交叉、聲部重疊、連續四個以上同類三度／六度列為警告；並統計反向／同向／斜向進行比例（嚴格對位偏好反向進行）。
+    </p>
+    <p class="note-txt">簡化說明：音名拼寫採升記號系統（例如 E♭ 會拼作 D♯），增減音程的判定以此拼寫為準；不處理休止符、延留音（四類對位）與調式變化音的慣例（如多利亞調式的升六級）；定旋律的旋律問題只列警告。修正建議以「換掉該音後錯誤總數減少」為準搜尋白鍵音高，僅供參考，仍須符合音樂性。</p>
+  </section>
+</main>
+<footer>
+  <p>免責聲明：本網站僅供音樂教育與學習用途，規則依嚴格對位（福克斯傳統）的常見教學整理，不同教科書在細節上可能有出入，不構成學術或考試的權威判定。所有運算皆在本機瀏覽器進行，不上傳任何資料。</p>
+</footer>
+<script>
+(function(){
+'use strict';
+/* ---------- music theory core ---------- */
+var NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+var LETTERS='CDEFGAB';
+function noteName(m){return NAMES[((m%12)+12)%12]+(Math.floor(m/12)-1);}
+function letterIndex(m){var n=NAMES[((m%12)+12)%12];return LETTERS.indexOf(n[0])+(Math.floor(m/12)-1)*7;}
+var NUM_ZH=['','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五'];
+var QUAL_ZH={P:'完全',M:'大',m:'小',A:'增',d:'減'};
+function intervalInfo(a,b){
+  var semis=Math.abs(b-a);
+  var number=Math.abs(letterIndex(b)-letterIndex(a))+1;
+  var simple=((number-1)%7)+1;
+  var octaves=Math.floor((number-1)/7);
+  var base={1:0,2:2,3:4,4:5,5:7,6:9,7:11}[simple]+12*octaves;
+  var perfect=(simple===1||simple===4||simple===5);
+  var diff=semis-base, quality;
+  if(perfect){quality=diff===0?'P':(diff>0?'A':'d');}
+  else{quality=diff===0?'M':(diff===-1?'m':(diff>0?'A':'d'));}
+  var simpleSemis=semis%12;
+  var consonant=(quality==='P'&&(simple===1||simple===5))||((quality==='M'||quality==='m')&&(simple===3||simple===6));
+  var kind=null;
+  if(quality==='P'&&simple===5)kind='fifth';
+  if(quality==='P'&&simple===1)kind='octave';
+  return {semitones:semis,number:number,simple:simple,quality:quality,
+    name:quality+number, zh:QUAL_ZH[quality]+NUM_ZH[number]+'度',
+    consonant:consonant,kind:kind,simpleSemis:simpleSemis};
+}
+function cpLength(n,species){return species===1?n:2*n-1;}
+function cpEvents(cf,cp,species){
+  var ev=[],n=cf.length;
+  if(species===1){for(var i=0;i<n;i++)ev.push({midi:cp[i],bar:i,beat:0,index:i});}
+  else{for(var b=0;b<n;b++){if(b<n-1){ev.push({midi:cp[2*b],bar:b,beat:0,index:2*b});ev.push({midi:cp[2*b+1],bar:b,beat:1,index:2*b+1});}else{ev.push({midi:cp[2*b],bar:b,beat:0,index:2*b});}}}
+  return ev;
+}
+function isStep(a,b){var d=Math.abs(b-a);return d>=1&&d<=2&&Math.abs(letterIndex(b)-letterIndex(a))===1;}
+function sign(x){return x>0?1:(x<0?-1:0);}
+
+function check(cf,cp,species){
+  var v=[],n=cf.length,ev=cpEvents(cf,cp,species);
+  function add(type,severity,bar,cpIndex,voice,msg){v.push({type:type,severity:severity,bar:bar,cpIndex:cpIndex,voice:voice,msg:msg});}
+  var vert=ev.map(function(e){return intervalInfo(cf[e.bar],e.midi);});
+  /* strong/weak consonance */
+  ev.forEach(function(e,i){
+    var iv=vert[i];
+    if(e.beat===0){
+      if(!iv.consonant)add('strong-dissonance','error',e.bar,e.index,'both',
+        '第 '+(e.bar+1)+' 小節強拍是不協和音程（'+iv.zh+' '+iv.name+'）。強拍必須使用協和音程（三、六度或完全一度／五度／八度；完全四度在二聲部中亦屬不協和）。');
+    }else if(!iv.consonant){
+      var prev=ev[i-1],next=ev[i+1],ok=false,kind='';
+      if(prev&&next&&isStep(prev.midi,e.midi)&&isStep(e.midi,next.midi)){
+        if(sign(e.midi-prev.midi)===sign(next.midi-e.midi)){ok=true;kind='經過音';}
+        else if(next.midi===prev.midi){ok=true;kind='鄰音';}
+      }
+      if(!ok)add('weak-dissonance','error',e.bar,e.index,'CP',
+        '第 '+(e.bar+1)+' 小節弱拍是不協和音程（'+iv.zh+' '+iv.name+'），且不是以級進進出的經過音或鄰音。二類對位的弱拍不協和音必須級進進入並級進離開。');
+    }
+  });
+  /* parallels: consecutive events across barline + strong-to-strong */
+  var strongIdx=ev.map(function(e,i){return e.beat===0?i:-1;}).filter(function(i){return i>=0;});
+  var pairs=[],seen={};
+  function addPair(i,j){var k=i+'-'+j;if(!seen[k]){seen[k]=1;pairs.push([i,j]);}}
+  for(var i=0;i+1<ev.length;i++)if(ev[i+1].bar!==ev[i].bar)addPair(i,i+1);
+  for(var s=0;s+1<strongIdx.length;s++)addPair(strongIdx[s],strongIdx[s+1]);
+  pairs.forEach(function(p){
+    var a=ev[p[0]],b=ev[p[1]],ia=vert[p[0]],ib=vert[p[1]];
+    if(ia.kind&&ia.kind===ib.kind){
+      if(a.midi===b.midi&&cf[a.bar]===cf[b.bar])return;
+      add(ia.kind==='fifth'?'parallel-fifths':'parallel-octaves','error',b.bar,b.index,'both',
+        '第 '+(a.bar+1)+' 至 '+(b.bar+1)+' 小節出現平行'+(ia.kind==='fifth'?'五度':'八度')+'（'+noteName(cf[a.bar])+'–'+noteName(a.midi)+' → '+noteName(cf[b.bar])+'–'+noteName(b.midi)+'）。連續的完全'+(ia.kind==='fifth'?'五':'八')+'度在嚴格對位中一律禁止，反向進行亦然。');
+    }
+  });
+  /* direct / hidden perfects: consecutive events across barline */
+  for(var d=0;d+1<ev.length;d++){
+    var e1=ev[d],e2=ev[d+1];
+    if(e2.bar===e1.bar)continue;
+    var cfMove=cf[e2.bar]-cf[e1.bar],cpMove=e2.midi-e1.midi;
+    if(cfMove===0||cpMove===0)continue;
+    if(sign(cfMove)!==sign(cpMove))continue;
+    var iv2=vert[d+1],iv1=vert[d];
+    if(!iv2.kind||iv1.kind===iv2.kind)continue;
+    var upperLeap=(e2.midi>=cf[e2.bar])?Math.abs(cpMove):Math.abs(cfMove);
+    var kindZh=iv2.kind==='fifth'?'五度':'八度';
+    if(upperLeap>2)add('direct-perfect','error',e2.bar,e2.index,'both',
+      '第 '+(e1.bar+1)+' 至 '+(e2.bar+1)+' 小節同向進行到完全'+kindZh+'，且上方聲部跳進（直接／隱伏'+kindZh+'）。應改用反向進行，或讓上方聲部級進。');
+    else add('hidden-perfect','warning',e2.bar,e2.index,'both',
+      '第 '+(e1.bar+1)+' 至 '+(e2.bar+1)+' 小節同向進行到完全'+kindZh+'（隱伏'+kindZh+'），上方聲部為級進；部分教科書容許，但嚴格寫法仍應避免。');
+  }
+  /* melodic rules */
+  function melodic(notes,voice,barOf,indexOf,severity){
+    for(var i=0;i+1<notes.length;i++){
+      var iv=intervalInfo(notes[i],notes[i+1]),bar=barOf(i+1),idx=indexOf(i+1);
+      var who=voice==='CP'?'對位聲部':'定旋律';
+      if(notes[i]===notes[i+1]){add('repeated-note','warning',bar,idx,voice,who+'在第 '+(bar+1)+' 小節重複同音（'+noteName(notes[i])+'），嚴格對位中應避免立即重複。');continue;}
+      if(iv.quality==='A')add('augmented-melodic',severity,bar,idx,voice,who+'出現旋律'+iv.zh+'（'+noteName(notes[i])+' → '+noteName(notes[i+1])+'），增音程（含增四度／三全音跳進）禁止使用。');
+      else if(iv.quality==='d')add('diminished-melodic',severity,bar,idx,voice,who+'出現旋律'+iv.zh+'（'+noteName(notes[i])+' → '+noteName(notes[i+1])+'），減音程禁止使用。');
+      if(iv.number===7)add('seventh-leap',severity,bar,idx,voice,who+'出現七度跳進（'+noteName(notes[i])+' → '+noteName(notes[i+1])+'），嚴格對位禁止七度旋律跳進。');
+      if(iv.semitones>12)add('leap-too-large',severity,bar,idx,voice,who+'跳進超過八度（'+noteName(notes[i])+' → '+noteName(notes[i+1])+'），應縮小跳進幅度。');
+      if(iv.semitones>7&&iv.semitones<=12){
+        var resolved=false;
+        if(i+2<notes.length){var mv=notes[i+2]-notes[i+1];resolved=isStep(notes[i+1],notes[i+2])&&sign(mv)===-sign(notes[i+1]-notes[i]);}
+        if(!resolved)add('leap-resolution','warning',bar,idx,voice,who+'在第 '+(bar+1)+' 小節的大跳（'+iv.zh+'）之後未以反向級進解決；六度以上跳進後應反向級進。');
+      }
+    }
+  }
+  melodic(ev.map(function(e){return e.midi;}),'CP',function(i){return ev[i].bar;},function(i){return ev[i].index;},'error');
+  melodic(cf,'CF',function(i){return i;},function(){return -1;},'warning');
+  /* beginning */
+  var firstIv=vert[0];
+  if(!firstIv.kind)add('beginning','error',0,0,'both','開頭音程是'+firstIv.zh+'（'+firstIv.name+'）；嚴格對位須以完全協和音程（完全一度／五度／八度）開始。');
+  else if(ev[0].midi===cf[0])add('beginning-unison','warning',0,0,'both','對位聲部與定旋律同音開始；對位在上方時通常以完全五度或八度開始。');
+  /* cadence */
+  var lastEv=ev[ev.length-1],lastIv=vert[vert.length-1];
+  if(lastIv.kind!=='octave')add('cadence-final','error',n-1,lastEv.index,'both','最後音程是'+lastIv.zh+'（'+lastIv.name+'）；終止式須落在完全八度（或同度）。');
+  if(n>=2){
+    var penStrong=ev[strongIdx[strongIdx.length-2]],penIv=intervalInfo(cf[n-2],penStrong.midi);
+    var above=lastEv.midi>cf[n-1];
+    var expectOk=above?(penIv.quality==='M'&&penIv.simple===6):(penIv.quality==='m'&&penIv.simple===3);
+    if(species===2&&!expectOk){
+      var penWeak=ev[strongIdx[strongIdx.length-2]+1];
+      if(penWeak&&penWeak.bar===n-2){var wIv=intervalInfo(cf[n-2],penWeak.midi);expectOk=above?(wIv.quality==='M'&&wIv.simple===6):(wIv.quality==='m'&&wIv.simple===3);}
+    }
+    if(!expectOk)add('cadence-penult','warning',n-2,penStrong.index,'both','倒數第二小節強拍是'+penIv.zh+'（'+penIv.name+'）；標準終止式在對位聲部位於上方時應為大六度，再反向級進擴張到完全八度（下方時為小三度收縮到同度）。');
+    var cfM=cf[n-1]-cf[n-2],cpM=lastEv.midi-penStrong.midi;
+    if(cfM!==0&&cpM!==0&&sign(cfM)===sign(cpM))add('cadence-motion','warning',n-1,lastEv.index,'both','終止式未以反向進行進入最後八度；標準寫法是兩聲部反向、對位聲部級進到主音。');
+    if(Math.abs(cpM)>2)add('cadence-step','warning',n-1,lastEv.index,'CP','對位聲部未以級進進入最後音（自倒數第二小節強拍跳進）；終止時應級進到主音。');
+  }
+  /* crossing & overlap */
+  var startedAbove=ev[0].midi>cf[0],startedBelow=ev[0].midi<cf[0];
+  ev.forEach(function(e){
+    if(startedAbove&&e.midi<cf[e.bar])add('voice-crossing','warning',e.bar,e.index,'CP','第 '+(e.bar+1)+' 小節對位聲部低於定旋律（聲部交叉），嚴格對位中應避免。');
+    if(startedBelow&&e.midi>cf[e.bar])add('voice-crossing','warning',e.bar,e.index,'CP','第 '+(e.bar+1)+' 小節對位聲部高於定旋律（聲部交叉），嚴格對位中應避免。');
+    if(startedAbove&&e.bar>0&&e.beat===0&&e.midi<cf[e.bar-1])add('voice-overlap','warning',e.bar,e.index,'CP','第 '+(e.bar+1)+' 小節對位聲部低於前一小節定旋律的音高（聲部重疊），應避免。');
+  });
+  /* consecutive thirds / sixths on strong beats */
+  var runType=null,runLen=0;
+  strongIdx.forEach(function(ei){
+    var iv=vert[ei],t=(iv.simple===3&&(iv.quality==='M'||iv.quality==='m'))?'third':((iv.simple===6&&(iv.quality==='M'||iv.quality==='m'))?'sixth':null);
+    if(t&&t===runType)runLen++;else{runType=t;runLen=t?1:0;}
+    if(runLen===4)add('consecutive-imperfect','warning',ev[ei].bar,ev[ei].index,'both','連續四個以上的'+(t==='third'?'三度':'六度')+'（至第 '+(ev[ei].bar+1)+' 小節）；應插入完全協和音程或改變進行方向以增加變化。');
+  });
+  /* motion stats (strong to strong) */
+  var stats={contrary:0,similar:0,oblique:0};
+  for(var m=0;m+1<strongIdx.length;m++){
+    var a2=ev[strongIdx[m]],b2=ev[strongIdx[m+1]];
+    var cm=cf[b2.bar]-cf[a2.bar],pm=b2.midi-a2.midi;
+    if(cm===0||pm===0)stats.oblique++;else if(sign(cm)!==sign(pm))stats.contrary++;else stats.similar++;
+  }
+  var errors=v.filter(function(x){return x.severity==='error';}).length;
+  return {violations:v,errors:errors,warnings:v.length-errors,stats:stats,
+    strongIntervals:strongIdx.map(function(ei){return vert[ei];})};
+}
+function suggestFix(cf,cp,species,cpIndex){
+  var base=check(cf,cp,species).errors,out=[];
+  for(var m=48;m<=84;m++){
+    if(NAMES[m%12].indexOf('#')>=0)continue; /* white keys */
+    if(m===cp[cpIndex])continue;
+    var trial=cp.slice();trial[cpIndex]=m;
+    var e=check(cf,trial,species).errors;
+    if(e<base)out.push({midi:m,name:noteName(m),errors:e});
+  }
+  out.sort(function(a,b){return a.errors-b.errors||Math.abs(a.midi-cp[cpIndex])-Math.abs(b.midi-cp[cpIndex]);});
+  return out.slice(0,5);
+}
+
+/* ---------- presets ---------- */
+var PRESETS={
+ '正確・一類':{species:1,cf:[60,64,62,65,67,65,64,62,60],cp:[72,71,74,72,71,69,67,71,72]},
+ '錯誤・一類（平行五度）':{species:1,cf:[60,62,64,65,67,65,64,62,60],cp:[67,69,71,72,74,72,71,69,67]},
+ '正確・二類':{species:2,cf:[60,64,62,65,67,65,64,62,60],cp:[67,69,67,69,71,72,74,72,71,72,74,72,67,69,71,69,72]},
+ '錯誤・二類（弱拍不協和）':{species:2,cf:[60,64,62,65,67,65,64,62,60],cp:[67,69,67,65,71,77,74,72,71,72,74,72,67,65,71,69,72]}
+};
+var state={species:1,cf:PRESETS['正確・一類'].cf.slice(),cp:PRESETS['正確・一類'].cp.slice(),editVoice:'cp',sharp:false,playingBar:-1};
+function loadPreset(name){
+  var p=PRESETS[name];if(!p)return false;
+  state.species=p.species;state.cf=p.cf.slice();state.cp=p.cp.slice();render();return true;
+}
+function setSpecies(sp){
+  if(sp===state.species)return;
+  if(sp===2){var ev=cpEvents(state.cf,state.cp,1),nc=[];ev.forEach(function(e,i){nc.push(e.midi);if(i<ev.length-1)nc.push(e.midi);});state.cp=nc;}
+  else{state.cp=cpEvents(state.cf,state.cp,2).filter(function(e){return e.beat===0;}).map(function(e){return e.midi;});}
+  state.species=sp;render();
+}
+function setBars(n){
+  n=Math.max(6,Math.min(12,n));
+  while(state.cf.length<n){state.cf.push(62);state.cf[state.cf.length-1]=state.cf[state.cf.length-2];}
+  state.cf.length=n;
+  var need=cpLength(n,state.species);
+  while(state.cp.length<need)state.cp.push(69);
+  state.cp.length=need;render();
+}
+function setNote(bar,beat,midi){
+  if(state.editVoice==='cf'){state.cf[bar]=midi;}
+  else{var idx=state.species===1?bar:(bar<state.cf.length-1?2*bar+beat:2*bar);state.cp[idx]=midi;}
+  render();
+}
+
+/* ---------- audio ---------- */
+var audioCtx=null;
+function ensureAudio(){
+  if(audioCtx)return audioCtx;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  try{audioCtx=new AC();}catch(e){return null;}
+  return audioCtx;
+}
+function tone(ctx,midi,t,dur,vol){
+  var o=ctx.createOscillator(),g=ctx.createGain();
+  o.type='triangle';o.frequency.value=440*Math.pow(2,(midi-69)/12);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+0.03);
+  g.gain.setValueAtTime(vol,t+dur-0.08);g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+0.05);
+}
+function play(){
+  var msg=document.getElementById('audioMsg');
+  var ctx=ensureAudio();
+  if(!ctx){msg.textContent='此瀏覽器不支援 WebAudio，無法播放（檢查功能不受影響）。';return false;}
+  if(ctx.resume)ctx.resume();
+  msg.textContent='';
+  var bpm=+document.getElementById('tempo').value,barDur=60/bpm*2,t0=ctx.currentTime+0.08;
+  var ev=cpEvents(state.cf,state.cp,state.species);
+  state.cf.forEach(function(m,b){tone(ctx,m,t0+b*barDur,barDur*0.96,0.16);});
+  ev.forEach(function(e){
+    var start=t0+e.bar*barDur+(e.beat?barDur/2:0);
+    var dur=(state.species===2&&e.bar<state.cf.length-1)?barDur/2:barDur;
+    tone(ctx,e.midi,start,dur*0.94,0.2);
+  });
+  state.cf.forEach(function(_,b){
+    setTimeout(function(){state.playingBar=b;renderGrid();},(t0-ctx.currentTime+b*barDur)*1000);
+  });
+  setTimeout(function(){state.playingBar=-1;renderGrid();},(t0-ctx.currentTime+state.cf.length*barDur)*1000+100);
+  return true;
+}
+
+/* ---------- UI ---------- */
+var ROWS=[];for(var rm=76;rm>=48;rm--)if(NAMES[rm%12].indexOf('#')<0)ROWS.push(rm);
+function el(id){return document.getElementById(id);}
+function renderGrid(result){
+  result=result||check(state.cf,state.cp,state.species);
+  var badCp={},warnCp={},badCf={},warnCf={};
+  result.violations.forEach(function(x){
+    if(x.cpIndex>=0)(x.severity==='error'?badCp:warnCp)[x.cpIndex]=1;
+    if(x.voice==='CF')(x.severity==='error'?badCf:warnCf)[x.bar]=1;
+  });
+  var n=state.cf.length,ev=cpEvents(state.cf,state.cp,state.species);
+  var cols=[]; /* {bar,beat} */
+  for(var b=0;b<n;b++){cols.push({bar:b,beat:0});if(state.species===2&&b<n-1)cols.push({bar:b,beat:1});}
+  var html='<tr><th></th>'+cols.map(function(c){
+    return '<th class="'+(c.beat===0?'barstart':'')+'">'+(c.beat===0?(c.bar+1):'·')+'</th>';}).join('')+'</tr>';
+  ROWS.forEach(function(midi){
+    html+='<tr><td class="rowlab">'+noteName(midi)+'</td>';
+    cols.forEach(function(c){
+      var isCf=state.cf[c.bar]===midi;
+      var cpEv=ev.filter(function(e){return e.bar===c.bar&&e.beat===c.beat;})[0];
+      var isCp=cpEv&&cpEv.midi===midi;
+      var sharpCf=state.cf[c.bar]===midi+1&&NAMES[(midi+1)%12].indexOf('#')>=0;
+      var sharpCp=cpEv&&cpEv.midi===midi+1&&NAMES[(midi+1)%12].indexOf('#')>=0;
+      var cls='cell'+(c.beat===0?' barstart':'')+(state.playingBar===c.bar?' playing':'');
+      var inner='';
+      if(isCf||sharpCf||isCp||sharpCp){
+        var kind=(isCf||sharpCf)&&(isCp||sharpCp)?'both':((isCf||sharpCf)?'cf':'cp');
+        var flag='';
+        if((isCp||sharpCp)&&cpEv){if(badCp[cpEv.index])flag=' bad';else if(warnCp[cpEv.index])flag=' warn';}
+        if((isCf||sharpCf)&&badCf[c.bar])flag=' bad';else if((isCf||sharpCf)&&warnCf[c.bar]&&!flag)flag=' warn';
+        var label=((sharpCf||sharpCp)?noteName(midi+1):noteName(midi));
+        inner='<div class="note '+kind+flag+'">'+label+'</div>';
+      }
+      html+='<td class="'+cls+'" data-bar="'+c.bar+'" data-beat="'+c.beat+'" data-midi="'+midi+'">'+inner+'</td>';
+    });
+    html+='</tr>';
+  });
+  el('grid').innerHTML=html;
+  Array.prototype.forEach.call(el('grid').querySelectorAll('td.cell'),function(td){
+    td.addEventListener('click',function(){
+      var midi=+td.getAttribute('data-midi')+(state.sharp?1:0);
+      setNote(+td.getAttribute('data-bar'),+td.getAttribute('data-beat'),midi);
+    });
+  });
+}
+function render(){
+  var result=check(state.cf,state.cp,state.species);
+  el('sp1').className=state.species===1?'on':'';el('sp2').className=state.species===2?'on':'';
+  el('editCp').className=state.editVoice==='cp'?'on':'';el('editCf').className=state.editVoice==='cf'?'on':'';
+  el('barCount').textContent=state.cf.length;
+  renderGrid(result);
+  var verdict=el('verdict');
+  if(result.errors===0){verdict.className='verdict ok';verdict.textContent='✓ 無錯誤'+(result.warnings?'（'+result.warnings+' 個警告，見下方）':'，完全符合嚴格對位規則。');}
+  else{verdict.className='verdict no';verdict.textContent='✗ 發現 '+result.errors+' 個錯誤'+(result.warnings?'、'+result.warnings+' 個警告':'')+'：';}
+  var st=result.stats,tot=st.contrary+st.similar+st.oblique||1;
+  el('stats').innerHTML=
+    '<span class="stat">反向進行 <b>'+st.contrary+'</b>（'+Math.round(st.contrary/tot*100)+'%）</span>'+
+    '<span class="stat">同向進行 <b>'+st.similar+'</b></span>'+
+    '<span class="stat">斜向進行 <b>'+st.oblique+'</b></span>'+
+    '<span class="stat">錯誤 <b>'+result.errors+'</b>・警告 <b>'+result.warnings+'</b></span>';
+  el('ivstrip').innerHTML=result.strongIntervals.map(function(iv,i){
+    return '<span class="iv'+(iv.consonant?'':' diss')+'">第'+(i+1)+'小節 '+iv.zh+' '+iv.name+'</span>';}).join('');
+  el('viol').innerHTML=result.violations.map(function(x,i){
+    var fix=(x.cpIndex>=0)?'<div class="fixbtns"><button data-fix="'+i+'">建議修正</button><span data-fixout="'+i+'"></span></div>':'';
+    return '<li class="'+x.severity+'"><span class="tag">'+(x.severity==='error'?'錯誤':'警告')+'</span>'+x.msg+fix+'</li>';
+  }).join('')||'<li style="border-left-color:var(--good)">沒有任何違規，寫得很好。</li>';
+  Array.prototype.forEach.call(el('viol').querySelectorAll('[data-fix]'),function(btn){
+    btn.addEventListener('click',function(){
+      var x=result.violations[+btn.getAttribute('data-fix')];
+      var sug=suggestFix(state.cf,state.cp,state.species,x.cpIndex);
+      var out=el('viol').querySelector('[data-fixout="'+btn.getAttribute('data-fix')+'"]');
+      if(!sug.length){out.textContent='找不到能減少錯誤的單音替換（白鍵範圍內），可能需要改動相鄰音符。';return;}
+      out.innerHTML=sug.map(function(s){
+        return '<button data-apply="'+s.midi+'" data-idx="'+x.cpIndex+'">改為 '+s.name+'（剩 '+s.errors+' 錯誤）</button>';}).join(' ');
+      Array.prototype.forEach.call(out.querySelectorAll('[data-apply]'),function(ab){
+        ab.addEventListener('click',function(){state.cp[+ab.getAttribute('data-idx')]=+ab.getAttribute('data-apply');render();});
+      });
+    });
+  });
+  return result;
+}
+Object.keys(PRESETS).forEach(function(name){
+  var b=document.createElement('button');b.textContent=name;
+  b.addEventListener('click',function(){loadPreset(name);});
+  el('presets').appendChild(b);
+});
+el('sp1').addEventListener('click',function(){setSpecies(1);});
+el('sp2').addEventListener('click',function(){setSpecies(2);});
+el('editCp').addEventListener('click',function(){state.editVoice='cp';render();});
+el('editCf').addEventListener('click',function(){state.editVoice='cf';render();});
+el('sharp').addEventListener('change',function(){state.sharp=this.checked;});
+el('barMinus').addEventListener('click',function(){setBars(state.cf.length-1);});
+el('barPlus').addEventListener('click',function(){setBars(state.cf.length+1);});
+el('tempo').addEventListener('input',function(){el('tempoVal').textContent=this.value;});
+el('play').addEventListener('click',play);
+render();
+
+window.__app={check:check,suggestFix:suggestFix,intervalInfo:intervalInfo,noteName:noteName,
+  cpEvents:cpEvents,cpLength:cpLength,PRESETS:PRESETS,state:state,
+  loadPreset:loadPreset,setSpecies:setSpecies,setBars:setBars,setNote:setNote,play:play,render:render};
+})();
+</script>
+</body>
+</html>
